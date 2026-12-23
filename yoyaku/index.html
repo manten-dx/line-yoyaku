@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>らんまん子ども食堂 予約</title>
+<style>
+  :root { --main: #b8500c; --main-dark: #93400a; --bg: #fff8f0; --line: #ead9c8; --text: #2b2118; --sub: #6b5b4d; --ok: #1f6f3a; --ng: #b3261e; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; font-size: 16px; line-height: 1.6; }
+  header { background: var(--main); color: #fff; padding: 12px 16px; font-weight: bold; font-size: 17px; }
+  main { max-width: 480px; margin: 0 auto; padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  h2 { font-size: 14px; color: var(--sub); margin: 0 0 4px; font-weight: bold; }
+  .date { font-size: 24px; font-weight: bold; margin: 0; }
+  .menu { margin: 4px 0 0; }
+  .notice-text { margin: 8px 0 0; white-space: pre-wrap; color: var(--sub); font-size: 14px; }
+  .slots { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .slots li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .slots .full { color: var(--ng); font-weight: bold; }
+  .slots .left { color: var(--ok); font-weight: bold; }
+  .banner { border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; font-weight: bold; }
+  .banner.ok { background: #e6f4ea; color: var(--ok); }
+  .banner.ng { background: #fdecea; color: var(--ng); }
+  .banner.info { background: #fff1dc; color: var(--main-dark); }
+  .lead { font-size: 18px; font-weight: bold; margin: 0 0 8px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
+  dt { color: var(--sub); }
+  dd { margin: 0; font-weight: bold; }
+  label.field { display: block; font-weight: bold; margin: 16px 0 6px; }
+  .hint { font-weight: normal; color: var(--sub); font-size: 13px; }
+  input[type=text], input[type=tel] { width: 100%; font-size: 16px; padding: 12px; border: 1px solid #c9b8a6; border-radius: 8px; background: #fff; color: var(--text); }
+  .choice { display: block; position: relative; margin-bottom: 8px; }
+  .choice input { position: absolute; opacity: 0; }
+  .choice span { display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 10px 14px; border: 2px solid #c9b8a6; border-radius: 10px; background: #fff; }
+  .choice small { font-size: 14px; }
+  .choice input:checked + span { border-color: var(--main); background: #fff1dc; font-weight: bold; }
+  .choice input:focus-visible + span { outline: 3px solid #f0a868; }
+  .choice input:disabled + span { color: #9a8c80; background: #f3ece5; }
+  .people { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .people .who small { display: block; color: var(--sub); font-size: 13px; }
+  .stepper { display: flex; align-items: center; gap: 4px; }
+  .stepper button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #c9b8a6; background: #fff; font-size: 22px; line-height: 1; color: var(--text); }
+  .stepper button:disabled { color: #c9bdb2; }
+  .stepper output { width: 36px; text-align: center; font-size: 20px; font-weight: bold; }
+  .total { display: flex; justify-content: space-between; margin-top: 12px; font-weight: bold; }
+  button.primary, button.plain, a.tel { display: block; width: 100%; min-height: 52px; border-radius: 10px; font-size: 17px; font-weight: bold; margin-top: 16px; text-align: center; text-decoration: none; }
+  button.primary { background: var(--main); color: #fff; border: none; }
+  button.primary:disabled { background: #c9b8a6; }
+  button.plain { background: #fff; color: var(--main-dark); border: 2px solid var(--main); }
+  button.danger { background: var(--ng); color: #fff; border: none; }
+  a.tel { background: #fff; color: var(--main-dark); border: 2px solid var(--main); line-height: 48px; }
+  .foot { color: var(--sub); font-size: 13px; padding: 4px 4px 0; }
+  .center { text-align: center; color: var(--sub); padding: 32px 0; }
+</style>
+</head>
+<body>
+<header>らんまん子ども食堂　予約</header>
+<main id="app"><p class="center">読み込み中…</p></main>
+
+<script>
+// ---- 設定（鍵や個人情報は置かない）----
+var CONFIG = {
+  liffId: { dev: "2013384393-SgmuLV1Q", prod: "2013384397-ZmLdPx8M" },
+  api: "https://script.google.com/macros/s/AKfycbzqIeUKpJ99uNCEX8utasy8s5Kaff_C6Te_leqI_OiN8M8ciqIJiXr9QGJAZWU7mOC3Ew/exec", // 受付プログラム（Apps Script）の URL
+  friendUrl: "https://line.me/R/ti/p/@833oedux"   // 公式LINE の友だち追加
+};
+
+var LOCAL = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+var PARAMS = new URLSearchParams(location.search);
+// 何も付けなければ本番用。開発用のチャネルで開くときだけ、エンドポイントURL に ?ch=dev を付ける
+var IS_DEV = PARAMS.get("ch") === "dev";
+var LIFF_ID = IS_DEV ? CONFIG.liffId.dev : CONFIG.liffId.prod;
+var LIFF_URL = "https://miniapp.line.me/" + LIFF_ID;
+var API = LOCAL ? "/api" : CONFIG.api;
+
+var app = document.getElementById("app");
+var idToken = "";
+var view = null;          // 受付プログラムから届いた、いまの状況
+var flash = null;         // 画面の上に出すお知らせ { kind, text }
+var formError = "";
+var busy = false;
+var confirming = false;   // キャンセルの確かめを出しているか
+var form = { choice: "", name: "", c: [0, 0, 0], tel: "" };
+var focusSel = "";        // 画面を作り直したあと、フォーカスを戻す先
+
+// 開き直す前に入れていた内容があれば、戻す
+try {
+  var saved = JSON.parse(sessionStorage.getItem("form") || "null");
+  sessionStorage.removeItem("form");
+  if (saved && Array.isArray(saved.c) && saved.c.length === 3) {
+    form = { choice: "", name: String(saved.name || ""), c: saved.c.map(function (n) { return Math.max(0, Math.floor(Number(n)) || 0); }), tel: String(saved.tel || "") };
+  }
+} catch (e) { /* 戻せなくても、空の欄から始めるだけ */ }
+
+function esc(s) {
+  return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function loadScript(src) {
+  return new Promise(function (resolve, reject) {
+    var s = document.createElement("script");
+    s.src = src; s.onload = resolve; s.onerror = function () { reject(new Error("load")); };
+    document.head.appendChild(s);
+  });
+}
+
+function showMessage(text, extraHtml) {
+  app.innerHTML = '<div class="card"><p style="margin:0">' + esc(text) + "</p>" + (extraHtml || "") + "</div>";
+}
+
+// ---- 受付プログラムとの通信 ----
+function api(action, data) {
+  var body = Object.assign({ action: action, idToken: idToken, channelId: LIFF_ID.split("-")[0] }, data || {});
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, 45000);
+  // Content-Type を text/plain にして、事前確認の通信（プリフライト）を避ける
+  return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: ctrl.signal })
+    .then(function (res) { return res.json(); })
+    .catch(function () {
+      return { ok: false, code: "network", message: "通信がうまくいきませんでした。電波のよい所で、もう一度お試しください。" };
+    })
+    .then(function (res) { clearTimeout(timer); return res; });
+}
+
+// 本人確認の情報（IDトークン）は、発行から1時間で切れる
+function tokenExpired() {
+  if (LOCAL || !window.liff) return false;
+  try {
+    var d = liff.getDecodedIDToken();
+    return !d || !d.exp || d.exp * 1000 < Date.now() + 60000;
+  } catch (e) { return false; }
+}
+
+// 切れたときは、入れた内容を控えてから、開き直してもらう
+function renderReopen() {
+  try { keepInputs(); sessionStorage.setItem("form", JSON.stringify(form)); } catch (e) { /* 控えられなくても、案内は出す */ }
+  showMessage("時間がたったため、本人の確認が切れました。下のボタンで開き直してください。",
+    '<a class="tel" href="' + esc(LIFF_URL) + '">開き直す</a>');
+}
+
+function handleAuth(res) {
+  if (res.code !== "auth") return false;
+  renderReopen();
+  return true;
+}
+
+// ---- 起動 ----
+async function start() {
+  if (LOCAL) {
+    // この PC で画面だけ確かめるとき。本物の LINE には、この情報は通らない
+    idToken = "dev:" + (PARAMS.get("dev") || "u1") + ":試験の表示名";
+  } else {
+    if (!API) { showMessage("準備中です。"); return; }
+    try {
+      await loadScript("https://static.line-scdn.net/liff/edge/2/sdk.js");
+      await liff.init({ liffId: LIFF_ID });
+    } catch (e) {
+      showMessage("画面を開けませんでした。LINE アプリの中で、もう一度開いてください。");
+      return;
+    }
+    if (!liff.isLoggedIn()) { liff.login(); return; }
+    // 前に開いたときの古い情報が残っていたら、1回だけ取り直す
+    if (tokenExpired()) {
+      if (sessionStorage.getItem("relogin")) { renderReopen(); return; }
+      sessionStorage.setItem("relogin", "1");
+      try { liff.logout(); } catch (e) { /* 取り直せなくても、下で案内を出す */ }
+      if (liff.isInClient()) location.replace(LIFF_URL); else location.reload();
+      return;
+    }
+    // 開いた直後は ID を知る許可しか付かないことがあるので、足りない許可を先に求める
+    try {
+      var st = await liff.permission.query("profile");
+      if (st.state === "prompt") {
+        await liff.permission.requestAll();
+        if (!sessionStorage.getItem("asked")) { sessionStorage.setItem("asked", "1"); location.reload(); return; }
+      }
+    } catch (e) { /* 許可の画面を出せなくても、下で確かめる */ }
+    idToken = liff.getIDToken() || "";
+    if (!idToken) {
+      showMessage("LINE のプロフィールの利用が許可されていないため、予約の画面を開けません。画面を閉じて開き直し、「許可する」を選んでください。");
+      return;
+    }
+    var friend = true;
+    try { friend = (await liff.getFriendship()).friendFlag; } catch (e) { friend = true; }
+    if (!friend) { renderFriend(); return; }
+  }
+  await refresh();
+}
+
+function renderFriend() {
+  showMessage("予約の控えやお知らせを LINE でお送りします。先に、らんまん子ども食堂を友だちに追加してください。",
+    '<a class="tel" href="' + esc(CONFIG.friendUrl) + '">友だちに追加する</a>' +
+    '<button class="primary" id="re">追加したので、予約へ進む</button>');
+  document.getElementById("re").addEventListener("click", function () { location.reload(); });
+}
+
+async function refresh() {
+  var res = await api("status");
+  if (handleAuth(res)) return;
+  if (!res.ok) { showMessage(res.message || "読み込めませんでした。"); return; }
+  sessionStorage.removeItem("relogin");
+  view = res;
+  render();
+}
+
+// ---- 表示 ----
+function countsText(c) {
+  var a = [];
+  if (c[0]) a.push("小学生未満" + c[0] + "人");
+  if (c[1]) a.push("小中学生" + c[1] + "人");
+  if (c[2]) a.push("大人" + c[2] + "人");
+  return a.join("、");
+}
+
+function telHtml(text) {
+  var p = view.info.phone;
+  if (!p) return "";
+  return '<a class="tel" href="tel:' + esc(p.replace(/[^\d+]/g, "")) + '">' + esc(text || "電話をかける") + "（" + esc(p) + "）</a>";
+}
+
+function render() {
+  var ev = view.event, me = view.me, h = "";
+  if (flash) h += '<div class="banner ' + flash.kind + '" role="status">' + esc(flash.text) + "</div>";
+
+  if (!ev) {
+    h += '<div class="card"><p class="lead">次回の開催日は、まだ決まっていません</p><p style="margin:0">決まりましたら、LINE でお知らせします。</p></div>';
+    app.innerHTML = h + footHtml();
+    return;
+  }
+
+  h += '<div class="card"><h2>次回の開催</h2><p class="date">' + esc(ev.label) + "</p>";
+  if (ev.menu) h += '<p class="menu">献立：' + esc(ev.menu) + "</p>";
+  if (ev.notice) h += '<p class="notice-text">' + esc(ev.notice) + "</p>";
+  h += '<ul class="slots">';
+  ev.slots.forEach(function (s) {
+    var right = "";
+    if (ev.phase === "open" || (ev.phase === "priority" && me.priority)) {
+      // 先行の受付の間は、先行の分（各時間の組数）だけを数えている
+      right = s.remaining > 0 ? '<span class="left">残り' + s.remaining + "組</span>" : '<span class="full">' + (ev.phase === "priority" ? "先行分は終了" : "満席") + "</span>";
+    }
+    h += "<li><span>" + mark(s.no) + " " + esc(s.time) + "〜</span>" + right + "</li>";
+  });
+  h += "</ul></div>";
+
+  if (me.reservation) h += reservationHtml(ev, me.reservation);
+  else if (me.canReserve) h += formHtml(ev, me);
+  else if (ev.phase === "closed") {
+    h += '<div class="card"><p class="lead">画面からの受付は終了しました</p><p style="margin:0">空きがあるかどうかは、お電話でおたずねください。</p>' + telHtml() + "</div>";
+  } else {
+    h += '<div class="card"><p class="lead">' + (ev.openLabel ? "受付は " + esc(ev.openLabel) + " からです" : "受付の開始日は、まだ決まっていません") +
+      '</p><p style="margin:0">受付が始まったら、この画面から予約できます。</p></div>';
+  }
+  app.innerHTML = h + footHtml();
+  bind();
+  // 押した部品にフォーカスを戻す（キーボードや読み上げで、位置が先頭に戻らないように）
+  if (focusSel) {
+    var el = app.querySelector(focusSel);
+    if (el && el.disabled) el = el.parentNode.querySelector("button:not([disabled])");
+    if (el) el.focus();
+    focusSel = "";
+  }
+}
+
+function mark(no) { return no === 1 ? "①" : "②"; }
+
+function footHtml() {
+  var p = view && view.info.phone ? "お問い合わせ：" + esc(view.info.phone) + "<br>" : "";
+  return '<p class="foot">' + p + "お名前と電話番号は、子ども食堂の予約の管理だけに使います。</p>";
+}
+
+function reservationHtml(ev, r) {
+  var h = '<div class="card">';
+  if (r.state === "reserved") {
+    h += '<p class="lead">ご予約があります</p><dl>' +
+      "<dt>日時</dt><dd>" + esc(ev.label) + " " + esc(r.time) + "〜</dd>" +
+      "<dt>お名前</dt><dd>" + esc(r.name) + " 様</dd>" +
+      "<dt>人数</dt><dd>" + esc(countsText(r.counts)) + "</dd>" +
+      "<dt>お支払い</dt><dd>当日 " + r.fee + "円</dd></dl>";
+    h += '<p class="hint" style="margin:12px 0 0">人数や時間を変えたいときは、お電話ください。</p>';
+    if (r.canCancel) {
+      h += confirming
+        ? '<div class="banner ng" style="margin:16px 0 0">ご予約をキャンセルします。よろしいですか。</div><button class="primary danger" id="doCancel">キャンセルする</button><button class="plain" id="noCancel">やめる</button>'
+        : '<p class="hint" style="margin:4px 0 0">キャンセルは ' + esc(ev.deadlineLabel) + ' まで、この画面からできます。</p><button class="plain" id="askCancel">予約をキャンセルする</button>';
+    } else {
+      h += telHtml();
+    }
+  } else {
+    h += '<p class="lead">キャンセル待ちに登録しています</p><dl>' +
+      "<dt>開催日</dt><dd>" + esc(ev.label) + "</dd>" +
+      "<dt>ご希望</dt><dd>" + esc(r.pref) + "</dd>" +
+      "<dt>お名前</dt><dd>" + esc(r.name) + " 様</dd>" +
+      "<dt>人数</dt><dd>" + esc(countsText(r.counts)) + "</dd></dl>" +
+      '<p style="margin:12px 0 0">空きが出たら、順番にご予約を確定して、LINE でお知らせします。</p>';
+    h += confirming
+      ? '<div class="banner ng" style="margin:16px 0 0">キャンセル待ちを取り消します。よろしいですか。</div><button class="primary danger" id="doCancel">取り消す</button><button class="plain" id="noCancel">やめる</button>'
+      : '<button class="plain" id="askCancel">キャンセル待ちを取り消す</button>';
+  }
+  return h + "</div>";
+}
+
+// 選べる時間。空きがあれば予約、満席ならキャンセル待ち（先行の受付の間は、キャンセル待ちなし）
+function choices(ev) {
+  var list = [], allFull = true;
+  ev.slots.forEach(function (s) {
+    var full = s.remaining <= 0;
+    if (!full) allFull = false;
+    list.push({
+      value: (full ? "w" : "r") + s.no,
+      label: mark(s.no) + " " + s.time + "〜",
+      sub: full ? (ev.phase === "open" ? "満席・キャンセル待ち" : "先行分は終了") : "残り" + s.remaining + "組",
+      disabled: full && ev.phase !== "open"
+    });
+  });
+  if (allFull && ev.phase === "open") list.push({ value: "w0", label: "どちらの時間でもよい", sub: "キャンセル待ち", disabled: false });
+  return list;
+}
+
+function formHtml(ev, me) {
+  var info = view.info, list = choices(ev);
+  if (ev.phase === "priority" && list.every(function (c) { return c.disabled; })) {
+    return '<div class="card"><p class="lead">先にご案内した分は、いっぱいになりました</p><p style="margin:0">一般の受付は ' + esc(ev.openLabel) + " からです。</p></div>";
+  }
+  if (!list.some(function (c) { return c.value === form.choice && !c.disabled; })) form.choice = "";
+  var waiting = form.choice.charAt(0) === "w";
+  var total = form.c[0] + form.c[1] + form.c[2];
+  var fee = form.c[1] * info.prices[1] + form.c[2] * info.prices[2];
+  var h = "";
+  if (ev.phase === "priority" && me.priority) {
+    h += '<div class="banner info">前回ご予約をお受けできなかった方へ、先にご案内しています。</div>';
+  }
+  h += '<div class="card"><p class="lead">' + (waiting ? "キャンセル待ちに登録する" : "予約する") + "</p>";
+  if (ev.phase === "open" && list.every(function (c) { return c.value.charAt(0) === "w"; })) {
+    h += '<p style="margin:0 0 12px">ただいま満席です。キャンセル待ちに登録できます。</p>';
+  }
+  h += '<div role="radiogroup" aria-label="時間"><label class="field" style="margin-top:0">時間</label>';
+  list.forEach(function (c) {
+    h += '<label class="choice"><input type="radio" name="choice" value="' + c.value + '"' + (form.choice === c.value ? " checked" : "") + (c.disabled ? " disabled" : "") +
+      "><span>" + esc(c.label) + "<small>" + esc(c.sub) + "</small></span></label>";
+  });
+  h += "</div>";
+  h += '<label class="field" for="name">代表の方のお名前</label><input type="text" id="name" maxlength="20" autocomplete="name" value="' + esc(form.name) + '">';
+  h += '<label class="field">人数 <span class="hint">1組' + info.maxPeople + "人まで</span></label>";
+  [["小学生未満", "無料"], ["小中学生", info.prices[1] + "円"], ["大人", info.prices[2] + "円"]].forEach(function (p, i) {
+    h += '<div class="people"><div class="who">' + p[0] + "<small>" + p[1] + '</small></div><div class="stepper">' +
+      '<button type="button" data-step="-1" data-i="' + i + '" aria-label="' + p[0] + 'を1人減らす"' + (form.c[i] <= 0 ? " disabled" : "") + ">−</button>" +
+      "<output>" + form.c[i] + "</output>" +
+      '<button type="button" data-step="1" data-i="' + i + '" aria-label="' + p[0] + 'を1人増やす"' + (total >= info.maxPeople ? " disabled" : "") + ">＋</button></div></div>";
+  });
+  if (total >= info.maxPeople) h += '<p class="hint" style="margin:8px 0 0">' + (info.maxPeople + 1) + "人以上のときは、お電話でご相談ください。</p>";
+  h += '<div class="total"><span>当日のお支払い</span><span>' + fee + "円</span></div>";
+  h += '<label class="field" for="tel">電話番号 <span class="hint">入れなくても予約できます</span></label><input type="tel" id="tel" maxlength="15" inputmode="tel" autocomplete="tel" value="' + esc(form.tel) + '">';
+  if (formError) h += '<div class="banner ng" role="alert" style="margin:16px 0 0">' + esc(formError) + "</div>";
+  h += '<button class="primary" id="send"' + (busy ? " disabled" : "") + ">" + (busy ? "送信中…" : (waiting ? "キャンセル待ちに登録する" : "予約する")) + "</button>";
+  return h + "</div>";
+}
+
+// ---- 操作 ----
+function keepInputs() {
+  var n = document.getElementById("name"), t = document.getElementById("tel");
+  if (n) form.name = n.value;
+  if (t) form.tel = t.value;
+}
+
+function bind() {
+  app.querySelectorAll("input[name=choice]").forEach(function (el) {
+    el.addEventListener("change", function () {
+      keepInputs(); form.choice = el.value; formError = "";
+      focusSel = 'input[name=choice][value="' + el.value + '"]';
+      render();
+    });
+  });
+  app.querySelectorAll("button[data-step]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      keepInputs();
+      var i = Number(el.getAttribute("data-i"));
+      var next = form.c[i] + Number(el.getAttribute("data-step"));
+      var total = form.c[0] + form.c[1] + form.c[2] - form.c[i] + next;
+      if (next >= 0 && total <= view.info.maxPeople) form.c[i] = next;
+      focusSel = 'button[data-step="' + el.getAttribute("data-step") + '"][data-i="' + i + '"]';
+      render();
+    });
+  });
+  var send = document.getElementById("send");
+  if (send) send.addEventListener("click", submit);
+  var ask = document.getElementById("askCancel");
+  if (ask) ask.addEventListener("click", function () { confirming = true; flash = null; render(); });
+  var no = document.getElementById("noCancel");
+  if (no) no.addEventListener("click", function () { confirming = false; render(); });
+  var doC = document.getElementById("doCancel");
+  if (doC) doC.addEventListener("click", cancelReservation);
+}
+
+async function submit() {
+  if (busy) return;
+  keepInputs();
+  flash = null;
+  var total = form.c[0] + form.c[1] + form.c[2];
+  if (!form.choice) formError = "時間を選んでください。";
+  else if (!form.name.trim()) formError = "代表の方のお名前を入れてください。";
+  else if (total < 1) formError = "人数を入れてください。";
+  else formError = "";
+  if (formError) { render(); return; }
+  if (tokenExpired()) { renderReopen(); return; }
+
+  var waiting = form.choice.charAt(0) === "w";
+  var data = { name: form.name, c0: form.c[0], c1: form.c[1], c2: form.c[2], tel: form.tel };
+  if (waiting) data.pref = Number(form.choice.slice(1)); else data.slot = Number(form.choice.slice(1));
+  busy = true; render();
+  var res = await api(waiting ? "waitlist" : "reserve", data);
+  busy = false;
+  if (handleAuth(res)) return;
+  if (res.ok) {
+    view = res;
+    flash = { kind: "ok", text: waiting ? "キャンセル待ちを受け付けました。LINE にも控えをお送りします。" : "ご予約を受け付けました。LINE にも控えをお送りします。" };
+    form = { choice: "", name: "", c: [0, 0, 0], tel: "" };
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+  formError = res.message || "うまく受け付けられませんでした。";
+  if (res.code === "input" || res.code === "network" || res.code === "busy") { render(); return; }
+  // 満席になった・すでに予約がある、などのときは、最新の状況を読み直す
+  var keep = formError;
+  var latest = await api("status");
+  if (latest.ok) view = latest;
+  if (view.me.reservation) { flash = { kind: "info", text: keep }; formError = ""; }
+  render();
+}
+
+async function cancelReservation() {
+  if (busy) return;
+  if (tokenExpired()) { renderReopen(); return; }
+  busy = true;
+  var btn = document.getElementById("doCancel");
+  if (btn) { btn.disabled = true; btn.textContent = "送信中…"; }
+  var wasWaiting = view.me.reservation && view.me.reservation.state === "waiting";
+  var res = await api("cancel");
+  busy = false;
+  confirming = false;
+  if (handleAuth(res)) return;
+  if (res.ok) {
+    view = res;
+    flash = { kind: "ok", text: wasWaiting ? "キャンセル待ちを取り消しました。" : "ご予約をキャンセルしました。" };
+  } else {
+    flash = { kind: "ng", text: res.message || "うまく受け付けられませんでした。" };
+    var latest = await api("status");
+    if (latest.ok) view = latest;
+  }
+  render();
+  window.scrollTo(0, 0);
+}
+
+start();
+</script>
+</body>
+</html>
