@@ -51,6 +51,23 @@ async function main() {
     return;
   }
 
+  // 開発用では最初に ID を取る許可しか付かないので、足りない許可を先に求める
+  try {
+    const st = await liff.permission.query("profile");
+    row("プロフィールの許可", st.state);
+    if (st.state === "prompt") {
+      await liff.permission.requestAll();
+      if (!sessionStorage.getItem("reloaded")) {
+        sessionStorage.setItem("reloaded", "1");
+        location.reload();
+        return;
+      }
+    }
+  } catch (e) {
+    row("プロフィールの許可", "求められない：" + e.message, false);
+  }
+  row("アクセストークン", liff.getAccessToken() ? "取れた" : "取れない");
+
   try {
     const f = await liff.getFriendship();
     row("3 友だちの判定", f.friendFlag ? "友だち" : "友だちではない、またはブロック中", true);
