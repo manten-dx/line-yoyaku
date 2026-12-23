@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>まんてん 予約テスト（通信の確認）</title>
+<style>
+  body { font-family: sans-serif; margin: 16px; line-height: 1.7; }
+  h1 { font-size: 18px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { border: 1px solid #ccc; padding: 6px 8px; font-size: 14px; word-break: break-all; }
+  td:first-child { width: 42%; background: #f5f5f5; }
+  .ok { color: #0a7d32; } .ng { color: #c0392b; }
+</style>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+<body>
+<h1>通信の確認（動作確認用）</h1>
+<p>この画面は、予約画面を作る前の確認用です。入力するものはありません。</p>
+<table id="result"></table>
+<script>
+// 開発用ミニアプリの LIFF ID と、受付プログラム（Apps Script）の URL。どちらも秘密の値ではない。
+const LIFF_ID = "2013384393-SgmuLV1Q";
+const GAS_URL = "（Apps Script のウェブアプリ URL をここに入れる）";
+
+const table = document.getElementById("result");
+function row(label, value, ok) {
+  const tr = table.insertRow();
+  tr.insertCell().textContent = label;
+  const td = tr.insertCell();
+  td.textContent = value;
+  if (ok === true) td.className = "ok";
+  if (ok === false) td.className = "ng";
+}
+
+async function main() {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+  } catch (e) {
+    row("1 画面の準備（liff.init）", "失敗：" + e.message, false);
+    return;
+  }
+  row("1 画面の準備（liff.init）", "成功", true);
+  row("LINE アプリの中で開いているか", liff.isInClient() ? "はい" : "いいえ（外のブラウザ）");
+  row("端末", liff.getOS());
+
+  if (!liff.isLoggedIn()) {
+    row("ログイン", "未ログイン。ログイン画面へ移ります");
+    liff.login();
+    return;
+  }
+
+  try {
+    const f = await liff.getFriendship();
+    row("3 友だちの判定", f.friendFlag ? "友だち" : "友だちではない、またはブロック中", true);
+  } catch (e) {
+    row("3 友だちの判定", "判定できない：" + e.message, false);
+  }
+
+  const idToken = liff.getIDToken();
+  if (!idToken) {
+    row("本人確認の情報（IDトークン）", "取れない", false);
+    return;
+  }
+  row("本人確認の情報（IDトークン）", "取れた", true);
+
+  const started = Date.now();
+  try {
+    // Content-Type を text/plain にして、事前確認の通信（プリフライト）を避ける
+    const res = await fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ idToken: idToken })
+    });
+    const data = await res.json();
+    const sec = ((Date.now() - started) / 1000).toFixed(1) + " 秒";
+    if (data.ok) {
+      row("2 受付プログラムとの通信", "成功（" + sec + "）", true);
+      row("受付プログラムが確かめた表示名", data.name || "（なし）");
+      row("受付プログラムが確かめた ID の末尾", data.subTail);
+    } else {
+      row("2 受付プログラムとの通信", "届いたが確認に失敗（" + sec + "）：" + data.error, false);
+    }
+  } catch (e) {
+    row("2 受付プログラムとの通信", "失敗：" + e.message, false);
+  }
+}
+main();
+</script>
+</body>
+</html>
