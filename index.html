@@ -21,7 +21,9 @@
 <table id="result"></table>
 <script>
 // 開発用ミニアプリの LIFF ID と、受付プログラム（Apps Script）の URL。どちらも秘密の値ではない。
-const LIFF_ID = "2013384393-SgmuLV1Q";
+// エンドポイントURL に ?ch=prod が付いていれば本番用、なければ開発用のチャネルで動かす
+const IS_PROD = new URLSearchParams(location.search).get("ch") === "prod";
+const LIFF_ID = IS_PROD ? "2013384397-ZmLdPx8M" : "2013384393-SgmuLV1Q";
 const GAS_URL = "https://script.google.com/macros/s/AKfycbxMHD2jrq9NCXjLjyurcXPTB-tykiniNxDOuC6c8z-NwQLK6BHh8HA_XD3drtJm3CbYLg/exec";
 
 const table = document.getElementById("result");
@@ -43,6 +45,7 @@ async function main() {
   }
   row("1 画面の準備（liff.init）", "成功", true);
   row("LINE アプリの中で開いているか", liff.isInClient() ? "はい" : "いいえ（外のブラウザ）");
+  row("チャネル", IS_PROD ? "本番用" : "開発用");
   row("端末", liff.getOS());
 
   if (!liff.isLoggedIn()) {
@@ -88,7 +91,7 @@ async function main() {
     const res = await fetch(GAS_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ idToken: idToken })
+      body: JSON.stringify({ idToken: idToken, channelId: LIFF_ID.split("-")[0] })
     });
     const data = await res.json();
     const sec = ((Date.now() - started) / 1000).toFixed(1) + " 秒";
