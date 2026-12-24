@@ -65,7 +65,8 @@
 var CONFIG = {
   liffId: { dev: "2013384393-SgmuLV1Q", prod: "2013384397-ZmLdPx8M" },
   api: "https://script.google.com/macros/s/AKfycbzqIeUKpJ99uNCEX8utasy8s5Kaff_C6Te_leqI_OiN8M8ciqIJiXr9QGJAZWU7mOC3Ew/exec", // 受付プログラム（Apps Script）の URL
-  friendUrl: "https://line.me/R/ti/p/@833oedux"   // 公式LINE の友だち追加
+  friendUrl: "https://line.me/R/ti/p/@833oedux",  // 公式LINE の友だち追加
+  talkUrl: "https://line.me/R/oaMessage/%40833oedux/"  // 公式LINE のトーク（メッセージを書く画面）
 };
 
 var LOCAL = location.hostname === "localhost" || location.hostname === "127.0.0.1";
@@ -217,10 +218,13 @@ function countsText(c) {
   return a.join("、");
 }
 
-function telHtml(text) {
-  var p = view.info.phone;
-  if (!p) return "";
-  return '<a class="tel" href="tel:' + esc(p.replace(/[^\d+]/g, "")) + '">' + esc(text || "電話をかける") + "（" + esc(p) + "）</a>";
+// 公式LINE のトークを開く。キャンセル・変更・相談は、電話ではなくメッセージで受ける
+var TALK_URL = CONFIG.talkUrl + "?" + encodeURIComponent("子ども食堂の予約について\n");
+function talkButton() {
+  return '<a class="tel" href="' + esc(TALK_URL) + '">LINE でメッセージを送る</a>';
+}
+function talkLink() {
+  return '<a href="' + esc(TALK_URL) + '">LINE のメッセージ</a>';
 }
 
 function render() {
@@ -250,7 +254,7 @@ function render() {
   if (me.reservation) h += reservationHtml(ev, me.reservation);
   else if (me.canReserve) h += formHtml(ev, me);
   else if (ev.phase === "closed") {
-    h += '<div class="card"><p class="lead">画面からの受付は終了しました</p><p style="margin:0">空きがあるかどうかは、お電話でおたずねください。</p>' + telHtml() + "</div>";
+    h += '<div class="card"><p class="lead">画面からの受付は終了しました</p><p style="margin:0">空きがあるかどうかは、LINE のメッセージでおたずねください。</p>' + talkButton() + "</div>";
   } else {
     h += '<div class="card"><p class="lead">' + (ev.openLabel ? "受付は " + esc(ev.openLabel) + " からです" : "受付の開始日は、まだ決まっていません") +
       '</p><p style="margin:0">受付が始まったら、この画面から予約できます。</p></div>';
@@ -281,13 +285,13 @@ function reservationHtml(ev, r) {
       "<dt>お名前</dt><dd>" + esc(r.name) + " 様</dd>" +
       "<dt>人数</dt><dd>" + esc(countsText(r.counts)) + "</dd>" +
       "<dt>お支払い</dt><dd>当日 " + r.fee + "円</dd></dl>";
-    h += '<p class="hint" style="margin:12px 0 0">人数や時間を変えたいときは、お電話ください。</p>';
+    h += '<p class="hint" style="margin:12px 0 0">人数や時間を変えたいときは、' + talkLink() + "でお知らせください。</p>";
     if (r.canCancel) {
       h += confirming
         ? '<div class="banner ng" style="margin:16px 0 0">ご予約をキャンセルします。よろしいですか。</div><button class="primary danger" id="doCancel">キャンセルする</button><button class="plain" id="noCancel">やめる</button>'
         : '<p class="hint" style="margin:4px 0 0">キャンセルは ' + esc(ev.deadlineLabel) + ' まで、この画面からできます。</p><button class="plain" id="askCancel">予約をキャンセルする</button>';
     } else {
-      h += telHtml();
+      h += '<p class="hint" style="margin:4px 0 0">画面からのキャンセルは ' + esc(ev.deadlineLabel) + ' まででした。キャンセルは、LINE のメッセージでお知らせください。</p>' + talkButton();
     }
   } else {
     h += '<p class="lead">キャンセル待ちに登録しています</p><dl>' +
@@ -351,7 +355,7 @@ function formHtml(ev, me) {
       "<output>" + form.c[i] + "</output>" +
       '<button type="button" data-step="1" data-i="' + i + '" aria-label="' + p[0] + 'を1人増やす"' + (total >= info.maxPeople ? " disabled" : "") + ">＋</button></div></div>";
   });
-  if (total >= info.maxPeople) h += '<p class="hint" style="margin:8px 0 0">' + (info.maxPeople + 1) + "人以上のときは、お電話でご相談ください。</p>";
+  if (total >= info.maxPeople) h += '<p class="hint" style="margin:8px 0 0">' + (info.maxPeople + 1) + "人以上のときは、" + talkLink() + "でご相談ください。</p>";
   h += '<div class="total"><span>当日のお支払い</span><span>' + fee + "円</span></div>";
   h += '<label class="field" for="tel">電話番号 <span class="hint">入れなくても予約できます</span></label><input type="tel" id="tel" maxlength="15" inputmode="tel" autocomplete="tel" value="' + esc(form.tel) + '">';
   if (formError) h += '<div class="banner ng" role="alert" style="margin:16px 0 0">' + esc(formError) + "</div>";
