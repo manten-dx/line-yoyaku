@@ -245,7 +245,9 @@ function render() {
     var right = "";
     if (ev.phase === "open" || (ev.phase === "priority" && me.priority)) {
       // 先行の受付の間は、先行の分（各時間の組数）だけを数えている
-      right = s.remaining > 0 ? '<span class="left">残り' + s.remaining + "組</span>" : '<span class="full">' + (ev.phase === "priority" ? "先行分は終了" : "満席") + "</span>";
+      var fit = fitOf(s);
+      right = fit > 0 ? '<span class="left">' + (fit < view.info.maxPeople ? fit + "人までの空きあり" : "空きあり") + "</span>"
+        : '<span class="full">' + (ev.phase === "priority" ? "先行分は終了" : "満席") + "</span>";
     }
     h += "<li><span>" + mark(s.no) + " " + esc(s.time) + "〜</span>" + right + "</li>";
   });
@@ -307,31 +309,41 @@ function reservationHtml(ev, r) {
   return h + "</div>";
 }
 
-// 選べる時間。空きがあれば予約、満席ならキャンセル待ち（先行の受付の間は、キャンセル待ちなし）
-function choices(ev) {
-  var list = [], allFull = true;
+// その時間に、1組で何人まで入れるか（0 なら満席）。席は人数で数えている
+function fitOf(s) {
+  return typeof s.fit === "number" ? s.fit : (s.remaining > 0 ? 99 : 0);
+}
+
+// 選べる時間。その人数の席があれば予約、無ければキャンセル待ち（先行の受付の間は、キャンセル待ちなし）
+function choices(ev, total) {
+  var list = [], allWait = true, need = Math.max(total, 1);
   ev.slots.forEach(function (s) {
-    var full = s.remaining <= 0;
-    if (!full) allFull = false;
+    var fit = fitOf(s), full = fit < need, sub;
+    if (!full) { allWait = false; sub = "空きあり"; }
+    else if (fit <= 0) sub = ev.phase === "open" ? "満席・キャンセル待ち" : "先行分は終了";
+    else sub = total + "人の席は満席" + (ev.phase === "open" ? "・キャンセル待ち" : "");
     list.push({
       value: (full ? "w" : "r") + s.no,
       label: mark(s.no) + " " + s.time + "〜",
-      sub: full ? (ev.phase === "open" ? "満席・キャンセル待ち" : "先行分は終了") : "残り" + s.remaining + "組",
+      sub: sub,
       disabled: full && ev.phase !== "open"
     });
   });
-  if (allFull && ev.phase === "open") list.push({ value: "w0", label: "どちらの時間でもよい", sub: "キャンセル待ち", disabled: false });
+  if (allWait && ev.phase === "open") list.push({ value: "w0", label: "どちらの時間でもよい", sub: "キャンセル待ち", disabled: false });
   return list;
 }
 
 function formHtml(ev, me) {
-  var info = view.info, list = choices(ev);
-  if (ev.phase === "priority" && list.every(function (c) { return c.disabled; })) {
+  var info = view.info;
+  var total = form.c[0] + form.c[1] + form.c[2];
+  var list = choices(ev, total);
+  if (ev.phase === "priority" && choices(ev, 0).every(function (c) { return c.disabled; })) {
     return '<div class="card"><p class="lead">先にご案内した分は、いっぱいになりました</p><p style="margin:0">一般の受付は ' + esc(ev.openLabel) + " からです。</p></div>";
   }
   if (!list.some(function (c) { return c.value === form.choice && !c.disabled; })) form.choice = "";
-  var waiting = form.choice.charAt(0) === "w";
-  var total = form.c[0] + form.c[1] + form.c[2];
+  // 時間を選ぶ前でも、キャンセル待ちしか選べないときは、見出しとボタンをキャンセル待ちにする
+  var waiting = form.choice ? form.choice.charAt(0) === "w"
+    : ev.phase === "open" && list.every(function (c) { return c.value.charAt(0) === "w"; });
   var fee = form.c[1] * info.prices[1] + form.c[2] * info.prices[2];
   var h = "";
   if (ev.phase === "priority" && me.priority) {
@@ -339,16 +351,11 @@ function formHtml(ev, me) {
   }
   h += '<div class="card"><p class="lead">' + (waiting ? "キャンセル待ちに登録する" : "予約する") + "</p>";
   if (ev.phase === "open" && list.every(function (c) { return c.value.charAt(0) === "w"; })) {
-    h += '<p style="margin:0 0 12px">ただいま満席です。キャンセル待ちに登録できます。</p>';
+    h += '<p style="margin:0 0 12px">' + (ev.slots.every(function (x) { return fitOf(x) <= 0; })
+      ? "ただいま満席です。キャンセル待ちに登録できます。"
+      : total + "人で座れる席は、ただいま空いていません。キャンセル待ちに登録できます。") + "</p>";
   }
-  h += '<div role="radiogroup" aria-label="時間"><label class="field" style="margin-top:0">時間</label>';
-  list.forEach(function (c) {
-    h += '<label class="choice"><input type="radio" name="choice" value="' + c.value + '"' + (form.choice === c.value ? " checked" : "") + (c.disabled ? " disabled" : "") +
-      "><span>" + esc(c.label) + "<small>" + esc(c.sub) + "</small></span></label>";
-  });
-  h += "</div>";
-  h += '<label class="field" for="name">代表の方のお名前</label><input type="text" id="name" maxlength="20" autocomplete="name" value="' + esc(form.name) + '">';
-  h += '<label class="field">人数 <span class="hint">1組' + info.maxPeople + "人まで</span></label>";
+  h += '<label class="field" style="margin-top:0">人数 <span class="hint">1組' + info.maxPeople + "人まで</span></label>";
   [["小学生未満", "無料"], ["小中学生", info.prices[1] + "円"], ["大人", info.prices[2] + "円"]].forEach(function (p, i) {
     h += '<div class="people"><div class="who">' + p[0] + "<small>" + p[1] + '</small></div><div class="stepper">' +
       '<button type="button" data-step="-1" data-i="' + i + '" aria-label="' + p[0] + 'を1人減らす"' + (form.c[i] <= 0 ? " disabled" : "") + ">−</button>" +
@@ -357,7 +364,15 @@ function formHtml(ev, me) {
   });
   if (total >= info.maxPeople) h += '<p class="hint" style="margin:8px 0 0">' + (info.maxPeople + 1) + "人以上のときは、" + talkLink() + "でご相談ください。</p>";
   h += '<div class="total"><span>当日のお支払い</span><span>' + fee + "円</span></div>";
+  h += '<div role="radiogroup" aria-label="時間"><label class="field">時間</label>';
+  list.forEach(function (c) {
+    h += '<label class="choice"><input type="radio" name="choice" value="' + c.value + '"' + (form.choice === c.value ? " checked" : "") + (c.disabled ? " disabled" : "") +
+      "><span>" + esc(c.label) + "<small>" + esc(c.sub) + "</small></span></label>";
+  });
+  h += "</div>";
+  h += '<label class="field" for="name">代表の方のお名前</label><input type="text" id="name" maxlength="20" autocomplete="name" value="' + esc(form.name) + '">';
   h += '<label class="field" for="tel">電話番号 <span class="hint">入れなくても予約できます</span></label><input type="tel" id="tel" maxlength="15" inputmode="tel" autocomplete="tel" value="' + esc(form.tel) + '">';
+  h += '<p class="hint" style="margin:16px 0 0">混み合うときは、ほかのご家族と相席をお願いすることがあります。</p>';
   if (formError) h += '<div class="banner ng" role="alert" style="margin:16px 0 0">' + esc(formError) + "</div>";
   h += '<button class="primary" id="send"' + (busy ? " disabled" : "") + ">" + (busy ? "送信中…" : (waiting ? "キャンセル待ちに登録する" : "予約する")) + "</button>";
   return h + "</div>";
@@ -404,9 +419,9 @@ async function submit() {
   keepInputs();
   flash = null;
   var total = form.c[0] + form.c[1] + form.c[2];
-  if (!form.choice) formError = "時間を選んでください。";
+  if (total < 1) formError = "人数を入れてください。";
+  else if (!form.choice) formError = "時間を選んでください。";
   else if (!form.name.trim()) formError = "代表の方のお名前を入れてください。";
-  else if (total < 1) formError = "人数を入れてください。";
   else formError = "";
   if (formError) { render(); return; }
   if (tokenExpired()) { renderReopen(); return; }
