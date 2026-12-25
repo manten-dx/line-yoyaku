@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>らんまん子ども食堂 予約</title>
+<!-- 先に通信の準備と LINE の部品の読み込みを始めておく（表示までの時間を短くする） -->
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://api.line.me" crossorigin>
+<link rel="preload" as="script" href="https://static.line-scdn.net/liff/edge/2/sdk.js">
 <style>
   :root { --main: #b8500c; --main-dark: #93400a; --bg: #fff8f0; --line: #ead9c8; --text: #2b2118; --sub: #6b5b4d; --ok: #1f6f3a; --ng: #b3261e; }
   * { box-sizing: border-box; }
@@ -173,22 +178,32 @@ async function start() {
       if (liff.isInClient()) location.replace(LIFF_URL); else location.reload();
       return;
     }
-    // 開いた直後は ID を知る許可しか付かないことがあるので、足りない許可を先に求める
+    // ここからの3つ（いまの状況の問い合わせ・許可の確かめ・友だちかの確かめ）は、順番に待たず、並べて出す
+    idToken = liff.getIDToken() || "";
+    var early = idToken ? api("status") : null;
+    var askFriend = function () {
+      return liff.getFriendship().then(function (f) { return f.friendFlag; }, function () { return true; });
+    };
+    var friendP = askFriend();
+    // 開いた直後は ID を知る許可しか付かないことがあるので、足りない許可を求める
     try {
       var st = await liff.permission.query("profile");
       if (st.state === "prompt") {
         await liff.permission.requestAll();
         if (!sessionStorage.getItem("asked")) { sessionStorage.setItem("asked", "1"); location.reload(); return; }
+        friendP = askFriend();   // 許可が付いたあとで、確かめ直す
       }
     } catch (e) { /* 許可の画面を出せなくても、下で確かめる */ }
-    idToken = liff.getIDToken() || "";
+    // 許可のあとで本人確認の情報が変わっていたら、先に出した問い合わせは使わない
+    var latest = liff.getIDToken() || "";
+    if (latest !== idToken) { idToken = latest; early = null; }
     if (!idToken) {
       showMessage("LINE のプロフィールの利用が許可されていないため、予約の画面を開けません。画面を閉じて開き直し、「許可する」を選んでください。");
       return;
     }
-    var friend = true;
-    try { friend = (await liff.getFriendship()).friendFlag; } catch (e) { friend = true; }
-    if (!friend) { renderFriend(); return; }
+    if (!(await friendP)) { renderFriend(); return; }
+    await refresh(early);
+    return;
   }
   await refresh();
 }
@@ -200,8 +215,9 @@ function renderFriend() {
   document.getElementById("re").addEventListener("click", function () { location.reload(); });
 }
 
-async function refresh() {
-  var res = await api("status");
+// first は、起動のときに先に出しておいた問い合わせ（無ければ、ここで出す）
+async function refresh(first) {
+  var res = await (first && typeof first.then === "function" ? first : api("status"));
   if (handleAuth(res)) return;
   if (!res.ok) { showMessage(res.message || "読み込めませんでした。"); return; }
   sessionStorage.removeItem("relogin");
